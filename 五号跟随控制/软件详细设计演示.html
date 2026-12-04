@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus Carry · 跟随控制详细设计</title>
+<style>
+:root{--ink:#112d36;--sub:#47616a;--line:#c8d4d3;--paper:#f8faf6;--green:#087c69;--blue:#225db0;--warn:#993d24;--mint:#d8eee4;--mono:Consolas,"Microsoft YaHei",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Microsoft YaHei",system-ui,sans-serif}main,header{width:min(1190px,100%);margin:auto;padding:0 clamp(16px,3vw,52px)}header{display:flex;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:15px;border-bottom:1px solid var(--line);gap:14px}header strong{letter-spacing:.04em}nav,.control,.legend{display:flex;align-items:center;gap:9px;flex-wrap:wrap}button,select{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);padding:7px 12px;border-radius:5px;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}nav button{border-color:transparent}button[aria-pressed=true],button.primary{color:white;background:var(--ink)}button:disabled{opacity:.42;cursor:default}[hidden]{display:none!important}section{padding:22px 0 26px}.section-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3.2vw,44px);line-height:1.22;letter-spacing:-.035em}h2{font-size:21px;margin-bottom:10px}h3{font-size:18px;margin-bottom:5px}.lead{margin:8px 0 16px;color:var(--sub);max-width:75ch}.mono,code{font-family:var(--mono);font-variant-numeric:tabular-nums}.small,small{color:var(--sub);font-size:14px}.flow{display:grid;grid-template-columns:1fr 36px 1.2fr 36px 1fr;align-items:stretch;margin:20px 0}.node{border-top:3px solid var(--ink);border-bottom:1px solid var(--line);padding:14px 12px 15px 0}.node.active{border-top-color:var(--green)}.node span,.caption{font-size:14px;color:var(--sub)}.node h2{margin:4px 0}.join{align-self:center;justify-self:center;color:var(--green);font-size:28px}.feedback{padding:9px 14px;border-left:4px solid var(--green);background:#edf4ed;margin-bottom:20px}.columns{display:grid;grid-template-columns:1fr 1fr;gap:28px}.rules{margin:0;padding-left:1.7em}.rules li{margin:0 0 8px}.rules li::marker{font-weight:bold;color:var(--green)}.row{display:grid;grid-template-columns:minmax(90px,.6fr) minmax(0,2.25fr);gap:10px;padding:9px 0;border-top:1px solid var(--line)}.control{margin:18px 0 12px}.control select{flex:0 1 auto;max-width:100%;background:white}.source{color:var(--sub);margin-bottom:14px}.dashboard{display:grid;grid-template-columns:1fr 1.1fr;overflow:hidden;border:1px solid var(--line);border-radius:9px}.instrument{background:#102f36;color:#fff;padding:17px 23px;display:flex;flex-direction:column;justify-content:center}.readout{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.readout output{font:600 clamp(25px,3.4vw,45px)/1.2 var(--mono);color:#a7f3c9}.instrument.stop .readout output{color:#ffd49d}.instrument svg{width:100%;height:132px;margin:6px 0}.instrument .explain{color:#e1eeec}.facts{padding:15px 21px;display:grid;grid-template-columns:1fr 1fr;gap:8px 15px;align-content:center}.facts dt{font-size:14px;color:var(--sub)}.facts dd{margin:0;font:600 19px var(--mono);overflow-wrap:anywhere}.timeline{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0 0}.timeline input{flex:1;min-width:105px;accent-color:var(--green)}.trace{padding:12px 0}.trace svg{display:block;width:100%;height:128px}.legend{font-size:14px;color:var(--sub)}.swatch{width:24px;border-top:3px solid var(--green)}.swatch.r{border-color:var(--blue);border-top-style:dashed}.case-note{margin-top:10px;font-weight:600}.matrix{width:100%;border-collapse:collapse;margin:12px 0 22px;text-align:left}.matrix td,.matrix th{padding:10px 12px 10px 0;vertical-align:top;border-bottom:1px solid var(--line)}.matrix thead{color:var(--sub)}.matrix tbody th{min-width:7em}.foot{border-top:1px solid var(--line);padding:12px 0;font-size:14px;color:var(--sub)}.chip{font-weight:bold;color:var(--green)}.plan strong{color:var(--green)}.note{color:var(--sub);margin-top:12px}details{margin:12px 0}summary{cursor:pointer;color:var(--sub)}
+@media(max-width:740px){header{flex-wrap:wrap}section{padding-top:14px}.flow,.columns,.dashboard{grid-template-columns:1fr}.join{display:none}.node{padding:8px 0}.flow{gap:9px}.columns{gap:14px}.facts{padding:12px}.instrument svg{height:108px}.matrix th,.matrix td{padding:7px 5px 7px 0}.matrix tbody th{min-width:0}.matrix{font-size:14px}.control{gap:6px}nav button{padding:5px 8px}}@media print{header nav,.control,.timeline,.foot,details{display:none!important}section[hidden]{display:block!important}section{break-after:page}body{font-size:13px}h1{font-size:26px}.instrument{print-color-adjust:exact}}
+</style>
+<header><strong>Campus Carry <span class="small">／ 五号 · 跟随控制</span></strong><nav aria-label="答辩章节"><button data-view="design">软件设计</button><button data-view="demo" aria-pressed="true">原型回放</button><button data-view="plan">装车验证</button></nav></header>
+<main>
+<section id="design" hidden>
+<h1>小车怎样把视觉意图变成两轮指令？</h1><p class="lead">目标跟随距离为 2.0–2.5 m。电脑每周期决定是否允许运动，再通过 USB 把左右轮驱动请求交给底盘。</p>
+<div class="flow" aria-label="由四号视觉输入，经过五号控制器，再交给三号底盘">
+<div class="node"><span>四号 ／ 电脑</span><h2>视觉与路径</h2><p>识别目标标签，给出水平偏差、框高比和规划动作。</p><code>视觉 JSON v1</code></div><div class="join">→</div>
+<div class="node active"><span>五号 ／ 电脑 · Python</span><h2>跟随与停车决策</h2><p>校验新帧，计算差速，再核对底盘状态。每 40 ms 发送一次请求。</p><code>Controller → SerialFollower</code></div><div class="join">→</div>
+<div class="node"><span>三号 ／ ESP32</span><h2>执行与保护</h2><p>接收左右 PWM 或停车请求。固件处理驱动、减速、触须及超时保护。</p><code>USB v7 · 115200 / 8N1</code></div></div>
+<div class="feedback"><b>← 底盘回传</b>　约每 100 ms 一行 D 遥测。五号读取正前方障碍距离 d3、姿态可用性、触须和状态。</div>
+<div class="columns"><div><h2>一次控制周期</h2><ol class="rules"><li>读取完整 D 帧，取四号最新视觉帧。没有新视觉时检查帧龄。</li><li>规划给出 STOP 或运动帧无效，立即请求停车。LEFT / RIGHT 执行原地转向。</li><li>FORWARD 时用框高比决定启停，用水平偏差修正左右 PWM。</li><li>底盘禁行、遥测过期或姿态不可用时覆盖运动请求为 X。写入串口并记录本周期结果。</li></ol></div>
+<div><h2>控制量怎样计算</h2><div class="row"><b>远近</b><span>框高比 h = 框高 / 图高。静止时 h &lt; 0.18 才启动，运动时 h ≥ 0.20 停车。两阈值待标定。</span></div>
+<div class="row"><b>左右</b><span>水平偏差范围 −1 至 1。中心 ±0.08 内直行，目标偏右时左轮请求更大。</span></div>
+<div class="row"><b>驱动量</b><span>基础 PWM = min(110, 900 × (0.20 − h))。转向修正增益 220。前进时分别加减修正量，再限幅。25 Hz 下加速向新值靠近 55%，减速立即生效。</span></div></div></div>
+</section>
+<section id="demo">
+<div class="section-title"><h1>跟随控制逐帧回放</h1><span class="small">Python 控制器输出 · 离线演示</span></div>
+<div class="control"><label for="scenario">演示场景</label><select id="scenario"><option value="handoff">四号交接包 · 六帧原样</option><option value="approach">控制实验 · 起步、纠偏与停车</option><option value="compare">单参数对照 · 起步阈值 0.16</option><option value="protection">保护实验 · 前方障碍与恢复</option><option value="interruption">断流实验 · 视觉与遥测</option></select></div>
+<div id="file-zone"><label for="trial-file">载入联调 CSV</label>　<input id="trial-file" type="file" accept=".csv,text/csv" aria-describedby="file-tip"><small id="file-tip">也可把台架或跟随记录拖到回放区</small><p id="file-error" role="alert"></p></div>
+<p id="source" class="source"></p>
+<div class="dashboard"><div class="instrument" id="instrument"><div class="readout"><span>串口写出</span><output id="cmd">—</output></div>
+<svg viewBox="0 0 330 115" role="img" aria-label="车头向上，显示左右轮的请求方向"><g fill="none" stroke="#9bbab6" stroke-width="2"><path d="M130 17 Q165 4 200 17 L200 96 Q165 106 130 96 Z"/><path d="M138 34 H192 M138 81 H192"/><rect x="119" y="40" width="11" height="36" rx="3"/><rect x="200" y="40" width="11" height="36" rx="3"/></g><text x="165" y="59" text-anchor="middle" font-size="14" fill="#d7e8e3">车头 ↑</text><g fill="#b3f7d5" text-anchor="middle"><text id="wheelL" x="76" y="65" font-size="29"></text><text id="wheelR" x="253" y="65" font-size="29"></text></g><g fill="#d7e8e3" text-anchor="middle" font-size="13"><text x="76" y="91">左轮请求</text><text x="253" y="91">右轮请求</text></g></svg><p id="effect" class="explain" aria-live="polite"></p></div>
+<dl class="facts"><div><dt>四号本周期动作</dt><dd id="action">—</dd></div><div><dt>视觉帧号</dt><dd id="frame">—</dd></div><div><dt>水平偏差 err_x</dt><dd id="err">—</dd></div><div><dt>标签框高比 h</dt><dd id="height">—</dd></div><div><dt>车头障碍 d3</dt><dd id="front">—</dd></div><div><dt>底盘状态 / D 帧龄</dt><dd id="state">—</dd></div></dl></div>
+<div class="timeline"><button class="primary" id="play">慢放</button><button id="prev">上一步</button><button id="next">下一步</button><label for="scrub" class="small">控制周期</label><input id="scrub" type="range" min="0" value="0"><output id="index" class="mono"></output></div>
+<div class="trace"><div class="legend"><b id="plot-label">左右轮 PWM 请求</b><span class="swatch"></span><span id="series-label">左轮</span><span class="swatch r" id="r-key"></span><span id="r-label">右轮</span><span>│ 当前时刻</span></div><svg id="plot" role="img" aria-label="按时间显示记录"></svg></div>
+<p id="case-note" class="case-note"></p><p id="detail" class="small"></p>
+</section>
+<section id="plan" class="plan" hidden>
+<h1>装车以后，怎样验收五号的软件？</h1><p class="lead">离线已经验证控制规则和串口字节。下面三组记录把指令、底盘状态和实际车轮动作对应起来。</p>
+<table class="matrix"><thead><tr><th>现场任务</th><th>谁来做、怎样测</th><th>带回答辩的证据</th></tr></thead><tbody>
+<tr><th>定距标定</th><td>四号采集，五号计算。用最终镜头和标签，固定机位，在 2.0、2.25、2.5 m 各录约 5 秒。可先用桌面支架，装车后复核。</td><td>三份原始 JSONL，近远组中位数和波动，中间组验证结果。</td></tr>
+<tr><th>架空车轮</th><td>三号看底盘，五号同步记日志。在架空状态核对左右轮及正负方向，遮挡前方探头、断视觉、断遥测，分别记录 X 和轮子何时停。</td><td>同次 CSV、视频及时间标记。另由三号单独测停止发心跳超过 600 ms 后的固件反应。</td></tr>
+<tr><th>地面跟随</th><td>四号提供能发布运动意图的实时规划，五号做空载及带载低速跟随。每轮只调整一个参数，走同一路线重复对照。</td><td>尺量跟随距离范围、停稳时间、左右摆动次数、载荷和参数记录。</td></tr></tbody></table>
+<div class="columns"><div><h2>可在答辩展示</h2><p>软件分工、一次控制周期、四号六帧逐帧回放、双阈值对照及输入异常触发停车。当前模拟遥测只验证五号如何处理回报。</p></div><div><h2>待现场给出结果</h2><p>实时规划联通、USB 实机收发、轮向、实车跟随距离与停稳时间。单路超声波只测前方障碍，侧向空档依赖视觉规划。</p></div></div>
+</section>
+<footer class="foot">12 月 4 日小组详细设计答辩　／　软件部分</footer>
+</main>
+<script type="application/json" id="trace-data">{"handoff":[{"ms":0,"frame":0,"action":"FORWARD","intent":"demo_clear","x":0,"h":0.13333333333333333,"front":80.0,"state":0,"age":0,"command":"S 33 33","left":33,"right":33,"reason":"forward"},{"ms":40,"frame":1,"action":"LEFT","intent":"demo_left_gap","x":0,"h":0.13333333333333333,"front":80.0,"state":0,"age":40,"command":"S -36 36","left":-36,"right":36,"reason":"left"},{"ms":80,"frame":2,"action":"RIGHT","intent":"demo_right_gap","x":0,"h":0.13333333333333333,"front":80.0,"state":0,"age":80,"command":"S 36 -36","left":36,"right":-36,"reason":"right"},{"ms":120,"frame":3,"action":"STOP","intent":"planner_pending","x":0,"h":0.13333333333333333,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"planner_pending"},{"ms":160,"frame":4,"action":"STOP","intent":"target_missing","x":null,"h":null,"front":80.0,"state":0,"age":40,"command":"X","left":0,"right":0,"reason":"target_missing"},{"ms":200,"frame":5,"action":"STOP","intent":"grid_missing","x":0,"h":0.13333333333333333,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"grid_missing"}],"approach":[{"ms":0,"frame":0,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.18958333333333333,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"in_range"},{"ms":40,"frame":1,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.13958333333333334,"front":80.0,"state":0,"age":40,"command":"S 30 30","left":30,"right":30,"reason":"forward"},{"ms":80,"frame":2,"action":"FORWARD","intent":"demo_clear","x":0.3187500000000001,"h":0.13958333333333334,"front":80.0,"state":0,"age":80,"command":"S 72 2","left":72,"right":2,"reason":"forward"},{"ms":120,"frame":3,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.18958333333333333,"front":80.0,"state":0,"age":0,"command":"S 9 6","left":9,"right":6,"reason":"forward"},{"ms":160,"frame":4,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.21041666666666667,"front":80.0,"state":0,"age":40,"command":"X","left":0,"right":0,"reason":"in_range"},{"ms":200,"frame":5,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.18958333333333333,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"in_range"},{"ms":240,"frame":6,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.17083333333333334,"front":80.0,"state":0,"age":40,"command":"S 14 14","left":14,"right":14,"reason":"forward"}],"compare":[{"ms":0,"frame":0,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.18958333333333333,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"in_range"},{"ms":40,"frame":1,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.13958333333333334,"front":80.0,"state":0,"age":40,"command":"S 30 30","left":30,"right":30,"reason":"forward"},{"ms":80,"frame":2,"action":"FORWARD","intent":"demo_clear","x":0.3187500000000001,"h":0.13958333333333334,"front":80.0,"state":0,"age":80,"command":"S 72 2","left":72,"right":2,"reason":"forward"},{"ms":120,"frame":3,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.18958333333333333,"front":80.0,"state":0,"age":0,"command":"S 9 6","left":9,"right":6,"reason":"forward"},{"ms":160,"frame":4,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.21041666666666667,"front":80.0,"state":0,"age":40,"command":"X","left":0,"right":0,"reason":"in_range"},{"ms":200,"frame":5,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.18958333333333333,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"in_range"},{"ms":240,"frame":6,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.17083333333333334,"front":80.0,"state":0,"age":40,"command":"X","left":0,"right":0,"reason":"in_range"}],"protection":[{"ms":0,"frame":0,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":0,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":40,"frame":1,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":40,"command":"S 51 51","left":51,"right":51,"reason":"forward"},{"ms":80,"frame":2,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":80,"command":"S 58 58","left":58,"right":58,"reason":"forward"},{"ms":120,"frame":3,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":20.0,"state":2,"age":0,"command":"X","left":0,"right":0,"reason":"firmware_stop"},{"ms":160,"frame":4,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":20.0,"state":2,"age":40,"command":"X","left":0,"right":0,"reason":"firmware_stop"},{"ms":200,"frame":5,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":null,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"front_unknown_or_blocked"},{"ms":240,"frame":6,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":null,"state":0,"age":40,"command":"X","left":0,"right":0,"reason":"front_unknown_or_blocked"},{"ms":280,"frame":7,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":null,"state":0,"age":80,"command":"X","left":0,"right":0,"reason":"front_unknown_or_blocked"},{"ms":320,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"await_fresh_vision"},{"ms":360,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":40,"command":"X","left":0,"right":0,"reason":"await_fresh_vision"},{"ms":400,"frame":10,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":0,"command":"S 51 51","left":51,"right":51,"reason":"forward"},{"ms":440,"frame":11,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":40,"command":"S 58 58","left":58,"right":58,"reason":"forward"},{"ms":480,"frame":12,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":80,"command":"S 61 61","left":61,"right":61,"reason":"forward"},{"ms":520,"frame":13,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":0,"command":"S 63 63","left":63,"right":63,"reason":"forward"},{"ms":560,"frame":14,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":40,"command":"S 63 63","left":63,"right":63,"reason":"forward"},{"ms":600,"frame":15,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":80,"command":"S 64 64","left":64,"right":64,"reason":"forward"}],"interruption":[{"ms":0,"frame":0,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":0,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":40,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":40,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":80,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":80,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":120,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":0,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":160,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":40,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":200,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":0,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":240,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":40,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":280,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":80,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":320,"frame":null,"action":null,"intent":null,"x":null,"h":null,"front":80.0,"state":0,"age":0,"command":"X","left":0,"right":0,"reason":"input_timeout"},{"ms":360,"frame":9,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":40,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":400,"frame":10,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":0,"command":"S 51 51","left":51,"right":51,"reason":"forward"},{"ms":440,"frame":11,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":40,"command":"S 58 58","left":58,"right":58,"reason":"forward"},{"ms":480,"frame":12,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":80,"command":"S 61 61","left":61,"right":61,"reason":"forward"},{"ms":520,"frame":13,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":120,"command":"S 63 63","left":63,"right":63,"reason":"forward"},{"ms":560,"frame":14,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":160,"command":"S 63 63","left":63,"right":63,"reason":"forward"},{"ms":600,"frame":15,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":200,"command":"S 64 64","left":64,"right":64,"reason":"forward"},{"ms":640,"frame":16,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":240,"command":"S 64 64","left":64,"right":64,"reason":"forward"},{"ms":680,"frame":17,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":280,"command":"S 64 64","left":64,"right":64,"reason":"forward"},{"ms":720,"frame":18,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":320,"command":"S 64 64","left":64,"right":64,"reason":"forward"},{"ms":760,"frame":19,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":360,"command":"X","left":0,"right":0,"reason":"telemetry_missing"},{"ms":800,"frame":20,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":400,"command":"X","left":0,"right":0,"reason":"telemetry_missing"},{"ms":840,"frame":21,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":440,"command":"X","left":0,"right":0,"reason":"telemetry_missing"},{"ms":880,"frame":22,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":0,"command":"S 35 35","left":35,"right":35,"reason":"forward"},{"ms":920,"frame":23,"action":"FORWARD","intent":"demo_clear","x":0.0,"h":0.12916666666666668,"front":80.0,"state":0,"age":40,"command":"S 51 51","left":51,"right":51,"reason":"forward"}]}</script>
+<script>
+"use strict";
+const traces = JSON.parse(document.querySelector("#trace-data").textContent);
+const $ = id => document.getElementById(id);
+const reasons = {
+ forward:"前进并按目标位置纠偏", left:"规划允许向左原地转向", right:"规划允许向右原地转向",
+ planner_pending:"规划尚未给出可通行动作",target_missing:"目标未识别或不唯一",grid_missing:"缺少可用栅格",
+ in_range:"已到停车边界，或还未跨过起步边界",firmware_stop:"底盘报告禁行状态",front_unknown_or_blocked:"前方回波未知或过近",
+ await_fresh_vision:"底盘已恢复，等待新的视觉帧",input_timeout:"视觉帧已超时",telemetry_missing:"底盘回传未到或已超时"
+};
+const cases = {
+ handoff:["四号交接包的六帧人工样例，按 25 Hz 回放。底盘回传由程序模拟。","第 2、3 步的目标都在画面中央。左右转由四号的规划动作决定。"],
+ approach:["合成视觉与遥测。固定停车阈值 0.20，起步阈值 0.18。","看第 3 步的左右轮差，再看第 4 和第 6 步。同样的框高比，进入这一区间时的运动状态不同。"],
+ compare:["与上一组使用完全相同的输入，只将起步阈值从 0.18 改为 0.16。","拖到最后一步，对照两个起步阈值产生的命令。停车阈值和其他控制参数相同。"],
+ protection:["合成视觉与遥测。依次模拟前方 20 cm、无回波、探头恢复和新视觉到达。","到第 9 步，底盘回传已恢复；第 11 步收到新的有效视觉帧后，才重新请求前进。"],
+ interruption:["合成视觉与遥测。先中断视觉，再在视觉持续到达时中断底盘回报。","虚拟控制周期为 40 ms。视觉超时设置 300 ms，本例在 320 ms 时检测到。遥测超时设置 350 ms，本例在 760 ms 时检测到。"]
+};
+let which="handoff", index=0, timer=null;
+function halt(){if(timer!==null)clearInterval(timer);timer=null;$("play").textContent=index===traces[which].length-1?"重播":"慢放";}
+function changeView(id){
+ halt();for(const b of document.querySelectorAll("[data-view]")){const active=b.dataset.view===id;b.setAttribute("aria-pressed",String(active));$(b.dataset.view).hidden=!active;}
+ if(id==="demo")draw();
+}
+for(const b of document.querySelectorAll("[data-view]"))b.onclick=()=>changeView(b.dataset.view);
+const ns="http://www.w3.org/2000/svg";
+function tag(svg,kind,attrs,label){
+ const n=document.createElementNS(ns,kind);
+ for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
+ if(label!==undefined)n.textContent=label;svg.append(n);return n;
+}
+function draw(){
+ const svg=$("plot"), rows=traces[which], w=svg.clientWidth;if(w===0)return;
+ const ranging=which==="trial"&&rows.every(r=>r.command===null);
+ $("plot-label").textContent=ranging?"正前方测距":"左右轮 PWM 请求";$("series-label").textContent=ranging?"d3（cm）":"左轮";
+ $("r-key").hidden=$("r-label").hidden=ranging;
+ const height=128,x0=44,x1=w-12,y0=8,y1=100;
+ const bounds=ranging?[0,Math.max(10,Math.ceil(rows.reduce((n,r)=>Math.max(n,r.front??0),0)/10)*10)]:[-110,110];
+ const xx=i=>x0+(x1-x0)*(rows[i].ms-rows[0].ms)/Math.max(1,rows.at(-1).ms-rows[0].ms);
+ const yy=p=>y0+(bounds[1]-p)/(bounds[1]-bounds[0])*(y1-y0);
+ svg.replaceChildren();svg.setAttribute("viewBox","0 0 "+w+" "+height);
+ for(const v of [bounds[1],(bounds[0]+bounds[1])/2,bounds[0]]){
+  tag(svg,"line",{x1:x0,y1:yy(v),x2:x1,y2:yy(v),stroke:"#c8d4d3"});
+  tag(svg,"text",{x:x0-6,y:yy(v)+4,"text-anchor":"end",fill:"#47616a","font-size":12},v);
+ }
+ const series=ranging?[["front","#087c69",""]]:[["left","#087c69",""],["right","#225db0","5 4"]];
+ for(const [field,stroke,dash] of series){
+  let path="",previous=null;
+  for(let i=0;i<rows.length;i++){
+   const value=rows[i][field];if(value!==null){path+=previous===null?" M "+xx(i)+" "+yy(value):" H "+xx(i)+" V "+yy(value);}
+   previous=value;
+  }
+  tag(svg,"path",{d:path,stroke,fill:"none","stroke-width":2.5,"stroke-dasharray":dash});
+  if(rows[index][field]!==null)tag(svg,"circle",{cx:xx(index),cy:yy(rows[index][field]),r:3,fill:stroke});
+ }
+ tag(svg,"line",{x1:xx(index),x2:xx(index),y1:y0,y2:y1,stroke:"#913d28","stroke-width":1.5});
+ for(const i of new Set([0,rows.length-1]))tag(svg,"text",{x:xx(i),y:121,"text-anchor":i?"end":"start",fill:"#47616a","font-size":12},rows[i].ms+" ms");
+}
+function render(){
+ const rows=traces[which],r=rows[index],write=(id,value)=>$(id).textContent=value;
+ write("source",cases[which][0]);write("cmd",r.command??"只读");
+ const arrow=n=>n===null?"—":(n>0?"↑ ":n<0?"↓ ":"— ")+Math.abs(n);
+ write("wheelL",arrow(r.left));write("wheelR",arrow(r.right));$("instrument").classList.toggle("stop",r.command==="X");
+ write("effect",reasons[r.reason]||r.reason);write("action",r.action||(r.bench?"台架无视觉":"无新帧"));write("frame",r.frame??"—");
+ write("err",r.x===null?"—":r.x.toFixed(2));write("height",r.h===null?"—":r.h.toFixed(3));
+ write("front",r.front===null?"无有效距离":r.front+" cm");write("state",r.state===null?"未收到":r.state+" / "+(r.age===null?"—":r.age+" ms"));
+ write("index",(index+1)+" / "+rows.length+" · "+r.ms+" ms");
+ $("scrub").max=rows.length-1;$("scrub").value=index;$("prev").disabled=index===0;$("next").disabled=index===rows.length-1;
+ write("case-note",cases[which][1]);let detail="本机原因 "+r.reason+"　／　四号输入原因 "+(r.intent??"无新视觉帧");
+ if(which==="compare"||which==="approach")detail+="　／　同周期对照　0.18 → "+traces.approach[index].command+"，0.16 → "+traces.compare[index].command;
+ write("detail",detail);if(timer===null)halt();draw();
+}
+$("scenario").onchange=e=>{halt();which=e.target.value;index=0;render();};
+function step(i){halt();index=i;render();}
+$("prev").onclick=()=>step(Math.max(0,index-1));$("next").onclick=()=>step(Math.min(traces[which].length-1,index+1));
+$("scrub").oninput=e=>step(Number(e.target.value));
+$("play").onclick=()=>{
+ if(traces[which].length<2)return;
+ if(timer!==null){halt();return;}if(index===traces[which].length-1)index=0;
+ timer=setInterval(()=>{index++;if(index===traces[which].length-1)halt();render();},850);$("play").textContent="暂停";render();
+};
+new ResizeObserver(draw).observe($("plot"));
+function csvRows(text){
+ const rows=[];let row=[],field="",quoted=false;
+ text=text.replace(/^\uFEFF/,"");
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(c==='"'){
+   if(quoted&&text[i+1]==='"'){field+='"';i++;}else quoted=!quoted;
+  }else if(!quoted&&c===","){row.push(field);field="";}
+  else if(!quoted&&(c==="\n"||c==="\r")){
+   if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(v=>v!==""))rows.push(row);row=[];field="";
+  }else field+=c;
+ }
+ if(quoted)throw Error("CSV 引号不完整。");
+ row.push(field);if(row.some(v=>v!==""))rows.push(row);return rows;
+}
+function parseTrial(text){
+ const [headers,...body]=csvRows(text);
+ const bench=headers?.includes("d3_cm"),required=["t_s","command","state",bench?"note":"reason",bench?"d3_cm":"front_cm"];
+ if(!headers||!required.every(k=>headers.includes(k))||!body.length)throw Error("请选择本项目台架或跟随工具生成的非空 CSV。");
+ let last=-1;
+ return body.map((values,i)=>{
+  if(values.length!==headers.length)throw Error("第 "+(i+2)+" 行字段数不符。");
+  const d=Object.fromEntries(headers.map((k,j)=>[k,values[j]]));
+  const num=v=>{if(v===""||v===undefined)return null;const n=Number(v);if(!Number.isFinite(n))throw Error("存在无效数值。");return n;};
+  const sec=num(d.t_s);if(sec===null||sec<0||sec<last)throw Error("记录时间无效或出现倒序。");last=sec;
+  const cmd=d.command||null,m=/^S (-?\d+) (-?\d+)$/.exec(cmd);
+  if(cmd!=="X"&&!(cmd===null&&bench)&&!m)throw Error("不支持的轮控命令。");
+  const age=num(d.d_age_s);
+  return {ms:Math.round(sec*1000),frame:d.frame_id||null,action:d.action||null,intent:d.visual_reason||null,
+   x:num(d.err_x),h:num(d.h_ratio),front:num(bench?d.d3_cm:d.front_cm),state:num(d.state),
+   age:age===null?null:Math.round(1000*age),command:cmd,left:m?+m[1]:cmd===null?null:0,
+   right:m?+m[2]:cmd===null?null:0,reason:bench?d.note:d.reason,bench};
+ });
+}
+async function importTrial(file){
+ if(!file)return;halt();$("file-error").textContent="";
+ try{
+  const rows=parseTrial(await file.text());traces.trial=rows;
+  cases.trial=["本机导入 · "+file.name+" · "+rows.length+" 条记录。",
+   "回放记录使用本机时间。车轮的实际方向和停稳时刻请对照同次视频。"];
+  const sel=$("scenario");if(!sel.querySelector('[value="trial"]'))sel.add(new Option("本次联调记录","trial"));
+  sel.value=which="trial";index=0;render();
+ }catch(err){$("file-error").textContent=err.message;}
+}
+$("trial-file").onchange=e=>importTrial(e.target.files[0]);
+$("demo").ondragover=e=>e.preventDefault();
+$("demo").ondrop=e=>{e.preventDefault();importTrial(e.dataTransfer.files[0]);};
+render();
+</script>
+</html>
