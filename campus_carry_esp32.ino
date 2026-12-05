@@ -1,12 +1,15 @@
 /*
  * ============================================================================
  *  Campus Carry —— 校园智能跟随搬运机器人
- *  ESP32 主控固件（Arduino 框架）  ★ v7
+ *  ESP32 主控固件（Arduino 框架）  ★ v7 四电机侧组驱动
  * ----------------------------------------------------------------------------
  *  分工：笔记本负责“看”和“想”（摄像头 + OpenCV + 跟踪 + IPM 量空档），
  *        ESP32 负责“走”和“刹车”（电机驱动 + 传感器采集 + 安全仲裁）。
  *
- *  当前配置：1 路前向超声波，安装在车头正中（TRIG GPIO17 / ECHO GPIO36）。
+ *  当前配置：4 个驱动电机，按左右侧分组；同侧前后轮接同一驱动指令。
+ *             左侧驱动板 A/B 两路共用控制输入，右侧驱动板 A/B 两路共用控制输入。
+ *             USB 串口仍使用 S <left> <right>，不单独调节前后轮。
+ *             1 路前向超声波安装在车头正中（TRIG GPIO17 / ECHO GPIO36）。
  *  这是单路配置修订版：只保留正前方测距，左右边缘/横向空档检测不再由超声波完成。
  *  其他保护仍包括触须锁存、倾角限制、串口失联停车和低速模式。
  *
@@ -70,12 +73,12 @@
  *  一、引脚表（当前固件单路超声波配置；接线以本文件 GPIO 定义为准）
  * ========================================================================== */
 
-// ---- 左电机：PWM + 2 个方向 ----
+// ---- 左侧前后电机组：驱动板 A/B 两路共用这组 PWM/方向信号 ----
 #define MOTOR_L_PWM   25
 #define MOTOR_L_IN1   26
 #define MOTOR_L_IN2   27
 
-// ---- 右电机 ----
+// ---- 右侧前后电机组：驱动板 A/B 两路共用这组 PWM/方向信号 ----
 #define MOTOR_R_PWM   32
 #define MOTOR_R_IN1   33
 #define MOTOR_R_IN2   13
@@ -634,8 +637,9 @@ void setup() {
   delay(120);
   beepAsync(60);
 
-  Serial.println("# Campus Carry ESP32 firmware v7 single-sonar ready");
-  Serial.println("# PIN MOTOR_L 25/26/27  MOTOR_R 32/33/13  US_TRIG 17  US_ECHO 36 (front-center)");
+  Serial.println("# Campus Carry ESP32 firmware v7 4-motor side-paired, single-sonar ready");
+  Serial.println("# MOTOR: left A+B share G25/G26/G27; right A+B share G32/G33/G13");
+  Serial.println("# US_TRIG G17  US_ECHO VP(GPIO36), front-center");
   Serial.println("# US: front-only obstacle sensing; no side/edge detection");
 #if USE_MPU6050
   Serial.println(mpuOk ? "# MPU6050: ok" : "# MPU6050: NOT FOUND (pitch/roll = 9999)");
