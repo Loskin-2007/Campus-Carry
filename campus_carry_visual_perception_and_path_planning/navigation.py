@@ -12,8 +12,8 @@ from planning.planner import Grid, select_path
 def load_matlab_grid(path: Path) -> Grid:
     with path.open(encoding="utf-8-sig", newline="") as source:
         grid = [[float(value) for value in row] for row in csv.reader(source)]
-    if len(grid) != 24 or any(len(row) != 80 for row in grid):
-        raise ValueError("当前 MATLAB 配置需要 24 行 × 80 列")
+    if len(grid) != 120 or any(len(row) != 400 for row in grid):
+        raise ValueError("当前 MATLAB 配置需要 120 行 × 400 列")
     if any(not 0 <= value <= 1 for row in grid for value in row):
         raise ValueError("占用概率必须是 0 到 1 之间的有限数值")
     return grid

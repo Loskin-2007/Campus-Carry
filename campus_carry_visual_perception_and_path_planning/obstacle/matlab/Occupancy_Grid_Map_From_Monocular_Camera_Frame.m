@@ -70,7 +70,7 @@ title('Free Space Confidence Scores [BEV]')
 % Define Dimensions and Resolution of the Occupancy Grid
 GridX = DistAheadOfSensor; % X-Dimension (in metres)
 GridY = 2 * SpaceToOneSide; % Y-Dimension (in metres)
-CellSize = 0.25; % Resolution (in metres)
+CellSize = 0.05; % Resolution (in metres)
 
 % Create the Occupancy Grid
 OccupancyGrid = CreateOccupancyGridFromFreeSpaceEstimate(...

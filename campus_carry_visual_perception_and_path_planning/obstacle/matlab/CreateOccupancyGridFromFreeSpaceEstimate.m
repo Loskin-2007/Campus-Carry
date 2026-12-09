@@ -12,8 +12,8 @@ numCellsY = ceil(gridY / cellSize);
 % cell.
 
 % Define the edges of each grid cell in vehicle coordinates.
-XEdges = linspace(0,gridX,numCellsX);
-YEdges = linspace(-gridY/2,gridY/2,numCellsY);
+XEdges = (0:numCellsX-1) * cellSize;
+YEdges = -gridY/2 + (0:numCellsY-1) * cellSize;
 
 % Next, specify the number of sample points to generate along each
 % dimension within a grid cell. Use these to compute the step size in the
